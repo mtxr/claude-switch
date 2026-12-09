@@ -30,6 +30,10 @@ jobs:
   test:
     name: Build & Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # macOS runners are optional: a failing or unavailable macOS job does not fail
+    # CI. The macOS binaries are still built on Linux by the cross-compile step.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -62,3 +66,13 @@ jobs:
         run: |
           zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseSmall
           zig build -Dtarget=aarch64-linux-musl -Doptimize=ReleaseSmall
+
+      # Releases build the macOS binaries this way, so this check is blocking.
+      - name: Cross-compile macOS
+        if: runner.os == 'Linux'
+        run: |
+          zig build -Dtarget=aarch64-macos -Doptimize=ReleaseSmall
+          zig build -Dtarget=x86_64-macos -Doptimize=ReleaseSmall
+          # Compiles and links the macOS tests, including the macOS-only code, without running them.
+          zig build test -Dtarget=aarch64-macos
+          zig build test -Dtarget=x86_64-macos

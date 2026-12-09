@@ -1,0 +1,16 @@
+--- !tapi-tbd
+# Link stub for the SQLite that ships with macOS. It lists only the symbols csw
+# imports (see src/sqlite.zig), so the macOS binaries link on any host without
+# the macOS SDK. At runtime dyld loads the real /usr/lib/libsqlite3.dylib.
+tbd-version:     4
+targets:         [ x86_64-macos, arm64-macos ]
+install-name:    '/usr/lib/libsqlite3.dylib'
+current-version: 9.6
+compatibility-version: 9
+exports:
+  - targets:     [ x86_64-macos, arm64-macos ]
+    symbols:     [ _sqlite3_bind_blob, _sqlite3_close, _sqlite3_column_blob,
+                   _sqlite3_column_bytes, _sqlite3_exec, _sqlite3_finalize,
+                   _sqlite3_open, _sqlite3_open_v2, _sqlite3_prepare_v2,
+                   _sqlite3_step ]
+...

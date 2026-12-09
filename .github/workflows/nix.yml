@@ -9,6 +9,8 @@ jobs:
   nix:
     name: Nix build & check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # The macOS runner is optional and does not fail the workflow.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     strategy:
       fail-fast: false
       matrix:
