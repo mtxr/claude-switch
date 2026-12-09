@@ -142,6 +142,13 @@ fn renderZsh(gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
                 try putShellWords(gpa, out);
                 try out.append(gpa, '\n');
             },
+            .var_action => {
+                try out.appendSlice(gpa, if (has_flags) "      elif (( n == 0 )); then\n" else "      if (( n == 0 )); then\n");
+                try out.appendSlice(gpa, "        compadd ");
+                try putJoined(gpa, out, commands.var_actions);
+                try out.appendSlice(gpa, "\n      elif (( n == 1 )); then\n");
+                try out.appendSlice(gpa, "        candidates=(${(f)\"$(command csw _profiles 2>/dev/null)\"})\n        compadd -a candidates\n");
+            },
         }
         try out.appendSlice(gpa, "      fi\n      ;;\n");
     }
@@ -207,6 +214,13 @@ fn renderBash(gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
                 try putShellWords(gpa, out);
                 try out.appendSlice(gpa, "\" -- \"$cur\"))\n");
             },
+            .var_action => {
+                try out.appendSlice(gpa, if (has_flags) "      elif (( n == 0 )); then\n" else "      if (( n == 0 )); then\n");
+                try out.appendSlice(gpa, "        COMPREPLY=($(compgen -W \"");
+                try putJoined(gpa, out, commands.var_actions);
+                try out.appendSlice(gpa, "\" -- \"$cur\"))\n      elif (( n == 1 )); then\n");
+                try out.appendSlice(gpa, "        COMPREPLY=($(compgen -W \"$(command csw _profiles 2>/dev/null)\" -- \"$cur\"))\n");
+            },
         }
         try out.appendSlice(gpa, "      fi\n      ;;\n");
     }
@@ -236,6 +250,17 @@ const FISH_HEAD =
     \\        string match -q -- '-*' $token; or return 1
     \\    end
     \\    return 0
+    \\end
+    \\function __csw_at_second_arg
+    \\    set -l tokens (commandline -opc)
+    \\    test (count $tokens) -ge 3; or return 1
+    \\    set -e tokens[1..2]
+    \\    set -l n 0
+    \\    for token in $tokens
+    \\        test "$token" = --; and return 1
+    \\        string match -q -- '-*' $token; or set n (math $n + 1)
+    \\    end
+    \\    test $n -eq 1
     \\end
     \\complete -c csw -f
     \\
@@ -275,9 +300,15 @@ fn renderFish(gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
                 try putShellWords(gpa, out);
                 try out.append(gpa, '\'');
             },
-            .none => unreachable,
+            .none, .var_action => unreachable,
         }
         try out.append(gpa, '\n');
+    }
+    for (commands.all) |command| {
+        if (command.arg != .var_action) continue;
+        try put(gpa, out, "complete -c csw -n '__csw_command_is {s}; and __csw_at_first_arg' -a '", .{command.name});
+        try putJoined(gpa, out, commands.var_actions);
+        try put(gpa, out, "'\ncomplete -c csw -n '__csw_command_is {s}; and __csw_at_second_arg' -a '(command csw _profiles 2>/dev/null)'\n", .{command.name});
     }
 }
 
@@ -349,7 +380,7 @@ test "bash script lists the visible commands and registers itself" {
     const script = try render(alloc, .bash);
     defer alloc.free(script);
     try expectContains(script, "complete -F _csw csw");
-    try expectContains(script, "compgen -W \"save use rename new delete list whoami pick update logout-all run desktop login env bind unbind hook completion man doctor\"");
+    try expectContains(script, "compgen -W \"save use rename new delete list whoami pick update logout-all run desktop login env var bind unbind hook completion man doctor\"");
 }
 
 test "bash script offers flags, profiles and shells where they apply" {
@@ -402,6 +433,18 @@ test "fish script offers flags per command, profiles and shells" {
     try expectContains(script, "-a '(command csw _profiles 2>/dev/null)'\n");
     try expectContains(script, "complete -c csw -n '__csw_command_is hook completion; and __csw_at_first_arg' -a 'zsh bash fish'\n");
     try std.testing.expect(std.mem.indexOf(u8, script, "__csw_command_is whoami") == null);
+    try expectContains(script, "complete -c csw -n '__csw_command_is var; and __csw_at_first_arg' -a 'set unset list'\n");
+    try expectContains(script, "complete -c csw -n '__csw_command_is var; and __csw_at_second_arg' -a '(command csw _profiles 2>/dev/null)'\n");
+}
+
+test "zsh and bash offer var actions first and profiles second" {
+    const alloc = std.testing.allocator;
+    const zsh = try render(alloc, .zsh);
+    defer alloc.free(zsh);
+    try expectContains(zsh, "    var)\n      if (( n == 0 )); then\n        compadd set unset list\n      elif (( n == 1 )); then\n        candidates=(");
+    const bash = try render(alloc, .bash);
+    defer alloc.free(bash);
+    try expectContains(bash, "    var)\n      if (( n == 0 )); then\n        COMPREPLY=($(compgen -W \"set unset list\" -- \"$cur\"))\n      elif (( n == 1 )); then\n");
 }
 
 test "fish script offers profiles exactly to the commands that take one" {

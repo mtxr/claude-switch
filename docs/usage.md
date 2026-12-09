@@ -15,6 +15,7 @@ csw run [name] [-- args]  Run claude with a profile in this terminal only
 csw desktop [name]   Open Claude Desktop for a profile next to the main one (macOS)
 csw login [name]     Start claude for a profile and log in once
 csw env [name]       Print `export CLAUDE_CONFIG_DIR=...` for a profile
+csw var set|unset|list <name> ...  Save environment variables applied to every session of a profile
 csw bind [name]      Bind the current directory to a profile (.csw)
 csw unbind           Remove the .csw binding from the current directory
 csw hook <shell>     Print the shell hook with completions (zsh|bash|fish)
@@ -64,4 +65,5 @@ csw records which profile owns the main Desktop data dir (`~/Library/Application
 - **`pick`** — `use` through the picker.
 - **`logout-all`** — Removes the live Claude Code login and the `~/.claude.json` / `~/.claude/` symlinks. Profile files and their stored logins are kept.
 - **`update [--edge] [--verbose]`** — Downloads the latest release binary from GitHub, checks it against the release `SHA256SUMS` and replaces the current one atomically. It refuses, leaving the installed binary untouched, when the checksums are missing, do not list the asset or do not match. When csw was installed by Homebrew, Nix or a system package it does not replace itself and prints the package manager command instead. With `--edge` it installs the latest edge build instead (see [Edge channel](install.md#edge-channel)).
+- **`var set <name> KEY=VALUE...`**, **`var unset <name> KEY...`**, **`var list [name]`** — Manage the environment variables of a profile. See [Profile environment variables](profiles.md#profile-environment-variables).
 - **`doctor`** — See [Doctor](troubleshooting.md#doctor).

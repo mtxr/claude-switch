@@ -9,6 +9,7 @@ const paths = @import("paths.zig");
 const profile = @import("profile.zig");
 const run = @import("run.zig");
 const testutil = @import("testutil.zig");
+const vars = @import("vars.zig");
 
 pub const BINDING_FILE = ".csw";
 pub const BOUND_VAR = "__CSW_BOUND";
@@ -110,7 +111,19 @@ pub fn cmdEnvFromCwd(gpa: std.mem.Allocator, io: std.Io, syntax: Syntax) !void {
     defer gpa.free(script);
     const warned_script = try renderWarned(gpa, syntax, action, key);
     defer gpa.free(warned_script);
-    display.print("{s}{s}", .{ script, warned_script });
+    const vars_script = try renderProfileVars(gpa, syntax, target, bound, current);
+    defer gpa.free(vars_script);
+    display.print("{s}{s}{s}", .{ script, warned_script, vars_script });
+}
+
+/// The profile variables of `target`, exported or taken back. A
+/// CLAUDE_CONFIG_DIR set by hand means no profile variables from the hook.
+fn renderProfileVars(gpa: std.mem.Allocator, syntax: Syntax, target: ?[]const u8, bound: ?[]const u8, current: ?[]const u8) ![]u8 {
+    const user_owned = current != null and !isHookOwned(bound, current);
+    const dir = if (user_owned) null else target;
+    const saved = if (dir) |d| vars.loadDir(gpa, d) catch vars.Vars.empty else vars.Vars.empty;
+    defer saved.deinit(gpa);
+    return vars.renderHookVars(gpa, syntax, saved.entries, envVar(vars.OWNED_VAR), vars.envLookup);
 }
 
 pub fn cmdHook(gpa: std.mem.Allocator, shell_name: []const u8) !void {

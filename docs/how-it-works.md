@@ -6,6 +6,7 @@
 |---|---|
 | Profile | `~/.claude.<profile>/`, a directory that holds the profile's own `.claude.json` |
 | Active Code profile | `~/.claude` as a symlink to the profile directory, and `~/.claude.json` as a symlink to `.claude/.claude.json` |
+| Profile environment variables | `~/.claude.<profile>/csw.env`, mode `0600` (`csw var`) |
 | Per-directory binding | `.csw` in each directory you `csw bind` |
 | Desktop owner marker | `~/Library/Application Support/Claude/.csw-profile` |
 | Desktop data of a profile | `~/Library/Application Support/Claude.<profile>/` (a swapped-out data dir) |

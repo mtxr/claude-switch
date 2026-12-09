@@ -57,6 +57,7 @@ csw use work            # switch every terminal
 csw use personal --all  # switch Claude Code and Claude Desktop together
 csw run work            # run claude as "work" in this terminal only
 cd ~/work/project && csw bind work   # this directory always uses "work"
+csw var set work ANTHROPIC_BASE_URL=https://gateway.example.com  # env for every "work" session
 ```
 
 Add `eval "$(csw hook zsh)"` to `~/.zshrc` (bash and fish are supported too) for per-directory switching and completions.
@@ -69,6 +70,7 @@ Add `eval "$(csw hook zsh)"` to `~/.zshrc` (bash and fish are supported too) for
 | **Claude Desktop** | `--desktop` and `--all` move Desktop together with Claude Code, and `csw desktop <name>` opens a second Desktop on its own account (macOS). See [usage](docs/usage.md#claude-code-and-claude-desktop) and [profiles](docs/profiles.md#claude-desktop-for-several-accounts-at-once). |
 | **Several terminals** | `run`, `login` and `env` use a profile in one terminal only. See [profiles](docs/profiles.md). |
 | **Per directory** | `.csw` plus the shell hook. See [profiles](docs/profiles.md#per-directory-profiles). |
+| **Profile variables** | `csw var set work KEY=VALUE` gives every session of a profile its own environment variables, exported and removed by the hook like direnv. See [profiles](docs/profiles.md#profile-environment-variables). |
 | **Diagnostics** | `csw doctor` checks everything csw needs. See [troubleshooting](docs/troubleshooting.md#doctor). |
 | **Updates** | `csw update` verifies the checksum before replacing the binary. |
 
