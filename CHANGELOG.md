@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/mtxr/claude-switch/compare/v1.3.1...v1.4.0) (2026-12-09)
+
+
+### Features
+
+* **var:** per-profile environment variables for every session ([#71](https://github.com/mtxr/claude-switch/issues/71)) ([fc09e53](https://github.com/mtxr/claude-switch/commit/fc09e539d1ea1bd0b967346a2daff7dc58f21c88))
+
 ## [1.3.1](https://github.com/mtxr/claude-switch/compare/v1.3.0...v1.3.1) (2026-11-23)
 
 
