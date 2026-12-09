@@ -21,6 +21,7 @@ const rename = @import("rename.zig");
 const run_cmd = @import("run.zig");
 const session = @import("session.zig");
 const update = @import("update.zig");
+const vars = @import("vars.zig");
 const version = @import("version.zig");
 
 comptime {
@@ -45,6 +46,7 @@ comptime {
     _ = @import("session.zig");
     _ = @import("testutil.zig");
     _ = @import("update.zig");
+    _ = @import("vars.zig");
     _ = @import("version.zig");
 }
 
@@ -270,6 +272,8 @@ fn run(gpa: std.mem.Allocator, io: std.Io, args: []const []const u8) !void {
         const name = (try resolveName(gpa, io, given, name_source, cmd, "Export profile > ")) orelse return;
         defer gpa.free(name);
         return run_cmd.cmdEnv(gpa, name);
+    } else if (std.mem.eql(u8, cmd, "var")) {
+        return cmdVar(gpa, io, args, interactive);
     } else if (std.mem.eql(u8, cmd, "bind")) {
         const name = (try resolveName(gpa, io, given, name_source, cmd, "Bind profile > ")) orelse return;
         defer gpa.free(name);
@@ -297,6 +301,22 @@ fn run(gpa: std.mem.Allocator, io: std.Io, args: []const []const u8) !void {
         printHelp(gpa);
         return error.UnknownCommand;
     }
+}
+
+/// `csw var <action> <name> [items...]`. Arguments are read by position so a
+/// value may start with '-'. `list` without a name opens the picker.
+fn cmdVar(gpa: std.mem.Allocator, io: std.Io, args: []const []const u8, interactive: bool) !void {
+    if (args.len < 2) return vars.usage(null);
+    const action = vars.parseAction(args[1]) orelse return vars.usage(null);
+    const given: ?[]const u8 = if (args.len >= 3) args[2] else null;
+    const name = switch (nameSource(given, action == .list, interactive)) {
+        .given => try gpa.dupe(u8, given.?),
+        .pick => (try profile.pickName(gpa, io, "List variables of profile > ")) orelse return,
+        .usage => return vars.usage(action),
+    };
+    defer gpa.free(name);
+    const items = if (args.len > 3) args[3..] else &[_][]const u8{};
+    return vars.cmdVar(gpa, action, name, items);
 }
 
 const NameSource = enum { given, pick, usage };

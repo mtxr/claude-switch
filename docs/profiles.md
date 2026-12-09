@@ -4,9 +4,35 @@
 
 - `csw run work [-- <claude args>]` runs `claude` for that profile in this terminal only.
 - `csw login work` does the same and reports whether a login is needed.
-- `eval "$(csw env work)"` exports `CLAUDE_CONFIG_DIR` in the current shell.
+- `eval "$(csw env work)"` exports `CLAUDE_CONFIG_DIR` (and the profile's [environment variables](#profile-environment-variables)) in the current shell.
 
 The first time a profile is used this way, csw seeds its Keychain entry from the live login if the profile is the active one and that token has not expired. Otherwise run `/login` inside claude once; Claude Code remembers it for that profile.
+
+## Profile environment variables
+
+A profile can carry environment variables that every Claude Code session of that profile gets, similar to direnv:
+
+```bash
+csw var set work ANTHROPIC_BASE_URL=https://gateway.example.com CLAUDE_CODE_USE_BEDROCK=1
+csw var list work
+csw var unset work CLAUDE_CODE_USE_BEDROCK
+```
+
+They are applied wherever csw starts or exports the profile:
+
+- `csw run` and `csw login` set them before starting `claude`.
+- `eval "$(csw env work)"` exports them with `CLAUDE_CONFIG_DIR`.
+- The shell hook exports the variables of the profile it picks (from `.csw` or the active one) on every prompt, picks up changes made with `csw var`, and unsets them again when the shell leaves the profile or switches to another one.
+
+Rules:
+
+- Names must match `[A-Za-z_][A-Za-z0-9_]*`. `CLAUDE_CONFIG_DIR` and `__CSW_*` are reserved, since csw manages them. Values are a single line.
+- A variable you already set yourself in the shell is never overwritten or removed by the hook; the hook only takes back what it exported (it tracks those names in `__CSW_VARS`). A variable the hook exported stays the hook's even if you change it by hand, so it is unset when the shell leaves the profile, as with direnv. `csw run` always applies the profile's value.
+- When you export `CLAUDE_CONFIG_DIR` by hand, the hook stays out of the way and exports no profile variables either.
+- `csw use` does not change running shells by itself; with the hook, the next prompt picks up the new active profile and its variables.
+- The variables are stored in plain text in `~/.claude.<name>/csw.env` with mode `0600`, so they move with `rename` and go away with `delete`. Treat secrets there the way you would in a `.envrc`.
+
+Claude Code also reads an `env` block from `settings.json` in the config directory (`~/.claude.<name>/settings.json`), which applies even when Claude Code is started without csw, for example by an IDE. Use that instead when you need the variable inside Claude Code only and not in your shell.
 
 ## Claude Desktop for several accounts at once
 

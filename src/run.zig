@@ -8,6 +8,7 @@ const layout = @import("layout.zig");
 const paths = @import("paths.zig");
 const platform = @import("platform.zig");
 const profile = @import("profile.zig");
+const vars = @import("vars.zig");
 
 const c = @import("c");
 
@@ -23,7 +24,11 @@ pub fn cmdEnv(gpa: std.mem.Allocator, name: []const u8) !void {
 
     const line = try exportLine(gpa, dir);
     defer gpa.free(line);
-    display.print("{s}\n", .{line});
+    const saved = try vars.loadDir(gpa, dir);
+    defer saved.deinit(gpa);
+    const exports = try vars.renderExports(gpa, .posix, saved);
+    defer gpa.free(exports);
+    display.print("{s}\n{s}", .{ line, exports });
 }
 
 pub fn cmdRun(gpa: std.mem.Allocator, io: std.Io, name: []const u8, claude_args: []const []const u8) !void {
@@ -49,6 +54,13 @@ fn runProfile(gpa: std.mem.Allocator, io: std.Io, name: []const u8, claude_args:
     const dir_z = try gpa.dupeSentinel(u8, dir, 0);
     defer gpa.free(dir_z);
     if (c.setenv(CONFIG_DIR_VAR, dir_z, 1) != 0) return error.SetEnvFailed;
+
+    const saved = vars.loadDir(gpa, dir) catch |e| {
+        display.err("Could not read the variables saved for this profile");
+        return e;
+    };
+    defer saved.deinit(gpa);
+    try vars.applyToProcess(gpa, saved);
 
     _ = c.execvp(CLAUDE_BINARY, @ptrCast(argv.ptr));
     display.err("Could not execute 'claude'. Is it installed and on your PATH?");
