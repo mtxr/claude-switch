@@ -1,0 +1,58 @@
+name: macOS
+
+# Optional checks on real macOS runners. Hosted macOS runners are often
+# unavailable, so this workflow only runs on demand and never gates a PR or a
+# release. Push and PR CI cross-compile the macOS binaries and tests on Linux.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-latest is arm64; macos-15-intel covers x86_64.
+        os: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Zig 0.17.0
+        uses: mlugg/setup-zig@v2
+        with:
+          version: "0.17.0"
+
+      - name: Build (release)
+        run: zig build -Doptimize=ReleaseSmall
+
+      - name: Test
+        run: zig build test
+
+      - name: Test (ReleaseSafe)
+        run: zig build test -Doptimize=ReleaseSafe
+
+      - name: Smoke test
+        run: ./zig-out/bin/csw --version
+
+  nix:
+    name: Nix build & check (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Build the prebuilt package
+        run: nix build --print-build-logs
+
+      - name: Build from source
+        run: nix build .#csw-src --print-build-logs
+
+      - name: Flake check
+        run: nix flake check --print-build-logs

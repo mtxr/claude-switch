@@ -9,12 +9,11 @@ jobs:
   nix:
     name: Nix build & check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # The macOS runner is optional and does not fail the workflow.
-    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # The macOS Nix check runs only in the manual "macOS" workflow.
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
 

@@ -30,15 +30,15 @@ jobs:
   test:
     name: Build & Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # macOS runners are optional: a failing or unavailable macOS job does not fail
-    # CI. The macOS binaries are still built on Linux by the cross-compile step.
-    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is arm64; macos-15-intel keeps the x86_64 macOS binary covered.
-        os: [macos-latest, macos-15-intel, ubuntu-latest]
+        # No macOS runner here: hosted macOS jobs often sit in the queue until they
+        # time out, and continue-on-error cannot mask a job no runner picked up.
+        # The cross-compile step below builds the macOS binaries and tests on Linux.
+        # Run the "macOS" workflow by hand to test on a real Mac runner.
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
 
