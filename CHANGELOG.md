@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/mtxr/claude-switch/compare/v1.4.0...v1.4.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **build:** cross-compile the macOS binaries on Linux ([#73](https://github.com/mtxr/claude-switch/issues/73)) ([580c2e6](https://github.com/mtxr/claude-switch/commit/580c2e6f73cbbc5a0e5e7161d28b300cfd7ae114))
+
 ## [1.4.0](https://github.com/mtxr/claude-switch/compare/v1.3.1...v1.4.0) (2026-12-09)
 
 
