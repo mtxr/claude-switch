@@ -15,10 +15,15 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: macos-latest
+          # Every asset is cross-compiled on Linux, so a release never waits on a
+          # macOS runner. src/sqlite.zig and lib/darwin/libsqlite3.tbd make the
+          # macOS binaries buildable without the macOS SDK.
+          - runner: ubuntu-latest
             asset: csw-aarch64-apple-darwin
-          - runner: macos-15-intel
+            target: aarch64-macos
+          - runner: ubuntu-latest
             asset: csw-x86_64-apple-darwin
+            target: x86_64-macos
           - runner: ubuntu-latest
             asset: csw-x86_64-unknown-linux-musl
             target: x86_64-linux-musl
@@ -52,12 +57,7 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          if [ -n "${{ matrix.target }}" ]; then
-            zig build -Doptimize=ReleaseSmall -Dtarget=${{ matrix.target }}
-          else
-            zig build -Doptimize=ReleaseSmall
-            strip zig-out/bin/csw
-          fi
+          zig build -Doptimize=ReleaseSmall -Dtarget=${{ matrix.target }}
           cp zig-out/bin/csw "zig-out/bin/${{ matrix.asset }}"
 
       - name: Upload binary to release

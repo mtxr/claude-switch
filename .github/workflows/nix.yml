@@ -12,7 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # The macOS Nix check runs only in the manual "macOS" workflow.
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
 

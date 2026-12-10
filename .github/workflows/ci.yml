@@ -30,11 +30,15 @@ jobs:
   test:
     name: Build & Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is arm64; macos-15-intel keeps the x86_64 macOS binary covered.
-        os: [macos-latest, macos-15-intel, ubuntu-latest]
+        # No macOS runner here: hosted macOS jobs often sit in the queue until they
+        # time out, and continue-on-error cannot mask a job no runner picked up.
+        # The cross-compile step below builds the macOS binaries and tests on Linux.
+        # Run the "macOS" workflow by hand to test on a real Mac runner.
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
 
@@ -62,3 +66,13 @@ jobs:
         run: |
           zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseSmall
           zig build -Dtarget=aarch64-linux-musl -Doptimize=ReleaseSmall
+
+      # Releases build the macOS binaries this way, so this check is blocking.
+      - name: Cross-compile macOS
+        if: runner.os == 'Linux'
+        run: |
+          zig build -Dtarget=aarch64-macos -Doptimize=ReleaseSmall
+          zig build -Dtarget=x86_64-macos -Doptimize=ReleaseSmall
+          # Compiles and links the macOS tests, including the macOS-only code, without running them.
+          zig build test -Dtarget=aarch64-macos
+          zig build test -Dtarget=x86_64-macos

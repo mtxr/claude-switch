@@ -7,7 +7,7 @@ const keychain = @import("keychain.zig");
 const paths = @import("paths.zig");
 const platform = @import("platform.zig");
 
-const c = if (platform.supports_desktop) @import("c") else struct {};
+const sqlite = if (platform.supports_desktop) @import("sqlite.zig") else struct {};
 
 const KEYCHAIN_DESKTOP = "Claude Safe Storage";
 const OWNER_FILE = ".csw-profile";
@@ -344,24 +344,24 @@ pub fn getSessionKeyWithKeyIn(gpa: std.mem.Allocator, base: []const u8, raw_key:
     const db_path_z = try gpa.dupeSentinel(u8, cookies_path, 0);
     defer gpa.free(db_path_z);
 
-    var db: ?*c.sqlite3 = null;
-    if (c.sqlite3_open_v2(db_path_z, &db, c.SQLITE_OPEN_READONLY | c.SQLITE_OPEN_NOMUTEX, null) != c.SQLITE_OK) {
+    var db: ?*sqlite.sqlite3 = null;
+    if (sqlite.sqlite3_open_v2(db_path_z, &db, sqlite.SQLITE_OPEN_READONLY | sqlite.SQLITE_OPEN_NOMUTEX, null) != sqlite.SQLITE_OK) {
         return error.SqliteOpenFailed;
     }
-    defer _ = c.sqlite3_close(db);
+    defer _ = sqlite.sqlite3_close(db);
 
-    var stmt: ?*c.sqlite3_stmt = null;
+    var stmt: ?*sqlite.sqlite3_stmt = null;
     const query = "SELECT encrypted_value FROM cookies WHERE name='sessionKey'";
-    if (c.sqlite3_prepare_v2(db, query, -1, &stmt, null) != c.SQLITE_OK) return error.SqlitePrepFailed;
-    defer _ = c.sqlite3_finalize(stmt);
+    if (sqlite.sqlite3_prepare_v2(db, query, -1, &stmt, null) != sqlite.SQLITE_OK) return error.SqlitePrepFailed;
+    defer _ = sqlite.sqlite3_finalize(stmt);
 
-    if (c.sqlite3_step(stmt) != c.SQLITE_ROW) {
+    if (sqlite.sqlite3_step(stmt) != sqlite.SQLITE_ROW) {
         display.err("Claude Desktop: sessionKey cookie not found");
         return error.SessionKeyNotFound;
     }
 
-    const blob_ptr = c.sqlite3_column_blob(stmt, 0);
-    const blob_len: usize = @intCast(c.sqlite3_column_bytes(stmt, 0));
+    const blob_ptr = sqlite.sqlite3_column_blob(stmt, 0);
+    const blob_len: usize = @intCast(sqlite.sqlite3_column_bytes(stmt, 0));
     const encrypted = @as([*]const u8, @ptrCast(blob_ptr))[0..blob_len];
 
     const decrypted = try crypto.decryptV10(gpa, encrypted, key);
@@ -438,15 +438,15 @@ pub fn hasSessionKeyCookie(gpa: std.mem.Allocator, base: []const u8) bool {
     const db_path_z = gpa.dupeSentinel(u8, cookies_path, 0) catch return false;
     defer gpa.free(db_path_z);
 
-    var db: ?*c.sqlite3 = null;
-    if (c.sqlite3_open_v2(db_path_z, &db, c.SQLITE_OPEN_READONLY | c.SQLITE_OPEN_NOMUTEX, null) != c.SQLITE_OK) return false;
-    defer _ = c.sqlite3_close(db);
+    var db: ?*sqlite.sqlite3 = null;
+    if (sqlite.sqlite3_open_v2(db_path_z, &db, sqlite.SQLITE_OPEN_READONLY | sqlite.SQLITE_OPEN_NOMUTEX, null) != sqlite.SQLITE_OK) return false;
+    defer _ = sqlite.sqlite3_close(db);
 
-    var stmt: ?*c.sqlite3_stmt = null;
-    if (c.sqlite3_prepare_v2(db, "SELECT 1 FROM cookies WHERE name='sessionKey' LIMIT 1", -1, &stmt, null) != c.SQLITE_OK) return false;
-    defer _ = c.sqlite3_finalize(stmt);
+    var stmt: ?*sqlite.sqlite3_stmt = null;
+    if (sqlite.sqlite3_prepare_v2(db, "SELECT 1 FROM cookies WHERE name='sessionKey' LIMIT 1", -1, &stmt, null) != sqlite.SQLITE_OK) return false;
+    defer _ = sqlite.sqlite3_finalize(stmt);
 
-    return c.sqlite3_step(stmt) == c.SQLITE_ROW;
+    return sqlite.sqlite3_step(stmt) == sqlite.SQLITE_ROW;
 }
 
 test "hasData is false when dir does not exist" {
@@ -755,19 +755,19 @@ fn makeCookiesDb(alloc: std.mem.Allocator, base: []const u8, raw_key: []const u8
     const db_path_z = try alloc.dupeSentinel(u8, db_path, 0);
     defer alloc.free(db_path_z);
 
-    var db: ?*c.sqlite3 = null;
-    if (c.sqlite3_open(db_path_z, &db) != c.SQLITE_OK) return error.SqliteOpenFailed;
-    defer _ = c.sqlite3_close(db);
+    var db: ?*sqlite.sqlite3 = null;
+    if (sqlite.sqlite3_open(db_path_z, &db) != sqlite.SQLITE_OK) return error.SqliteOpenFailed;
+    defer _ = sqlite.sqlite3_close(db);
 
-    if (c.sqlite3_exec(db, "CREATE TABLE cookies (name TEXT, encrypted_value BLOB)", null, null, null) != c.SQLITE_OK)
+    if (sqlite.sqlite3_exec(db, "CREATE TABLE cookies (name TEXT, encrypted_value BLOB)", null, null, null) != sqlite.SQLITE_OK)
         return error.SqliteExecFailed;
 
-    var stmt: ?*c.sqlite3_stmt = null;
-    if (c.sqlite3_prepare_v2(db, "INSERT INTO cookies (name, encrypted_value) VALUES ('sessionKey', ?)", -1, &stmt, null) != c.SQLITE_OK)
+    var stmt: ?*sqlite.sqlite3_stmt = null;
+    if (sqlite.sqlite3_prepare_v2(db, "INSERT INTO cookies (name, encrypted_value) VALUES ('sessionKey', ?)", -1, &stmt, null) != sqlite.SQLITE_OK)
         return error.SqlitePrepFailed;
-    defer _ = c.sqlite3_finalize(stmt);
+    defer _ = sqlite.sqlite3_finalize(stmt);
 
-    if (c.sqlite3_bind_blob(stmt, 1, encrypted.ptr, @intCast(encrypted.len), c.SQLITE_STATIC) != c.SQLITE_OK)
+    if (sqlite.sqlite3_bind_blob(stmt, 1, encrypted.ptr, @intCast(encrypted.len), sqlite.SQLITE_STATIC) != sqlite.SQLITE_OK)
         return error.SqliteBindFailed;
-    if (c.sqlite3_step(stmt) != c.SQLITE_DONE) return error.SqliteStepFailed;
+    if (sqlite.sqlite3_step(stmt) != sqlite.SQLITE_DONE) return error.SqliteStepFailed;
 }
