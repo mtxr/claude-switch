@@ -63,6 +63,7 @@ On every prompt the hook finds the nearest `.csw` walking up from the current di
 - `.csw` holds one profile name. Only names matching `[A-Za-z0-9._-]` (up to 64 characters) that belong to an existing profile are honoured, so an untrusted repository cannot inject shell through it.
 - If `.csw` names a profile that does not exist, the hook falls back to the active profile and prints one warning on stderr. It warns again only when the directory or name changes.
 - The first export of a profile in a shell seeds its Keychain entry and reports the result on stderr, so stdout stays safe to `eval`.
+- Inside a Claude Code session the profile is pinned: a shell that Claude Code starts (it sets `CLAUDECODE`) keeps the profile the hook exported before the session started, even when it runs in another directory. A `cd` made by Claude therefore never moves the session, or a `claude` started from it, to the profile of the new directory or to the active one. Profile variables are still refreshed from the pinned profile.
 - `csw unbind` removes the `.csw` in the current directory.
 
 ### Binding a whole tree
