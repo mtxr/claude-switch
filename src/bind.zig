@@ -15,6 +15,8 @@ pub const BINDING_FILE = ".csw";
 pub const BOUND_VAR = "__CSW_BOUND";
 pub const WARNED_VAR = "__CSW_WARNED";
 const CONFIG_VAR = "CLAUDE_CONFIG_DIR";
+/// Claude Code exports this in every shell it starts.
+const SESSION_VAR = "CLAUDECODE";
 const MAX_NAME_LEN = 64;
 const MAX_FILE_BYTES = 256;
 
@@ -86,16 +88,17 @@ pub fn cmdEnvFromCwd(gpa: std.mem.Allocator, io: std.Io, syntax: Syntax) !void {
     const cwd = currentDir(gpa) catch return;
     defer gpa.free(cwd);
     migrateNeededIn(gpa, h, cwd);
-    const target = try resolveHookTargetIn(gpa, h, cwd);
-    defer if (target) |t| gpa.free(t);
     const bound = envVar(BOUND_VAR);
     const current = envVar(CONFIG_VAR);
+    const pinned = pinnedTarget(insideClaudeSession(), bound, current);
+    const target: ?[]const u8 = if (pinned) |dir| try gpa.dupe(u8, dir) else try resolveHookTargetIn(gpa, h, cwd);
+    defer if (target) |t| gpa.free(t);
     if (target) |dir| {
         if (isNewExport(dir, bound, current)) {
             if (run.profileNameOfDir(dir)) |name| run.reportCredentials(gpa, io, h, dir, name, .hook) catch {};
         }
     }
-    const missing = try missingBindingIn(gpa, h, cwd);
+    const missing: ?Binding = if (pinned != null) null else try missingBindingIn(gpa, h, cwd);
     defer if (missing) |m| m.deinit(gpa);
     const key = if (missing) |m| try warnKey(gpa, m) else null;
     defer if (key) |k| gpa.free(k);
@@ -222,6 +225,21 @@ fn isHookOwned(bound: ?[]const u8, current: ?[]const u8) bool {
     const cur = current orelse return false;
     const b = bound orelse return false;
     return std.mem.eql(u8, cur, b);
+}
+
+fn insideClaudeSession() bool {
+    const value = envVar(SESSION_VAR) orelse return false;
+    return value.len > 0;
+}
+
+/// The config dir a shell started by a Claude Code session keeps whatever its
+/// working directory is: the one the hook exported before the session started.
+/// Without it, a `cd` inside the session would move the shell, and every
+/// `claude` it starts, to the profile of the new directory or the active one.
+/// Null means the hook follows the working directory as usual.
+pub fn pinnedTarget(in_session: bool, bound: ?[]const u8, current: ?[]const u8) ?[]const u8 {
+    if (!in_session or !isHookOwned(bound, current)) return null;
+    return current;
 }
 
 /// True when the hook is about to point CLAUDE_CONFIG_DIR at `dir` for the
@@ -558,6 +576,18 @@ test "isNewExport fires only for the first export of a dir" {
     try std.testing.expect(isNewExport("/h/.claude.b", "/h/.claude.a", "/h/.claude.a"));
     try std.testing.expect(!isNewExport("/h/.claude.a", "/h/.claude.a", "/h/.claude.a"));
     try std.testing.expect(!isNewExport("/h/.claude.a", null, "/h/.claude.manual"));
+}
+
+test "pinnedTarget keeps the profile a Claude Code session started with" {
+    try std.testing.expectEqualStrings("/h/.claude.a", pinnedTarget(true, "/h/.claude.a", "/h/.claude.a").?);
+    try std.testing.expect(pinnedTarget(false, "/h/.claude.a", "/h/.claude.a") == null);
+}
+
+test "pinnedTarget leaves a session without a hook export alone" {
+    try std.testing.expect(pinnedTarget(true, null, null) == null);
+    try std.testing.expect(pinnedTarget(true, null, "/manual") == null);
+    try std.testing.expect(pinnedTarget(true, "/h/.claude.a", "/manual") == null);
+    try std.testing.expect(pinnedTarget(true, "/h/.claude.a", null) == null);
 }
 
 test "renderHook appends the completions to the hook" {
